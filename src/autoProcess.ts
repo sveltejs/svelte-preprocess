@@ -17,6 +17,7 @@ import type {
   PreprocessorGroup,
   Preprocessor,
   Processed,
+  Transformer,
   TransformerArgs,
   TransformerOptions,
   Transformers,
@@ -27,6 +28,35 @@ const TARGET_LANGUAGES = Object.freeze({
   style: 'css',
   script: 'javascript',
 });
+
+/**
+ * Built-in transformers that can be loaded by name.
+ *
+ * The name usually comes from the `lang` (or `src`) attribute of a tag, which is
+ * controlled by the component being processed, so it must never be used to build
+ * a module path. Only the names listed here can be loaded.
+ */
+const TRANSFORMER_LOADERS: Readonly<
+  Record<string, () => Promise<{ transformer: Transformer<any> }>>
+> = Object.freeze({
+  babel: () => import('./transformers/babel.js'),
+  coffeescript: () => import('./transformers/coffeescript.js'),
+  globalStyle: () => import('./transformers/globalStyle.js'),
+  less: () => import('./transformers/less.js'),
+  postcss: () => import('./transformers/postcss.js'),
+  pug: () => import('./transformers/pug.js'),
+  replace: () => import('./transformers/replace.js'),
+  scss: () => import('./transformers/scss.js'),
+  stylus: () => import('./transformers/stylus.js'),
+  typescript: () => import('./transformers/typescript.js'),
+});
+
+const hasOwn = (obj: object, key: string) =>
+  Object.prototype.hasOwnProperty.call(obj, key);
+
+/** Property lookup that ignores inherited keys such as `constructor` or `__proto__` */
+const getOwn = <T>(obj: Record<string, T>, key?: string | null) =>
+  key != null && hasOwn(obj, key) ? obj[key] : undefined;
 
 export const transform = async (
   name: string | null | undefined,
@@ -41,10 +71,15 @@ export const transform = async (
     return options({ content, map, filename, attributes });
   }
 
-  // todo: maybe add a try-catch here looking for module-not-found errors
-  const { transformer } = await import(
-    /* @vite-ignore */ `./transformers/${name}.js`
-  );
+  const loadTransformer = getOwn(TRANSFORMER_LOADERS, name);
+
+  if (loadTransformer == null) {
+    throw new Error(
+      `[svelte-preprocess] No transformer found for language "${name}".`,
+    );
+  }
+
+  const { transformer } = await loadTransformer();
 
   return transformer({
     content,
@@ -71,8 +106,8 @@ export function sveltePreprocess(
   }
 
   function resolveLanguageArgs(lang: string, alias?: string | null) {
-    const langOpts = transformers[lang];
-    const aliasOpts = alias ? transformers[alias] : undefined;
+    const langOpts = getOwn(transformers, lang);
+    const aliasOpts = getOwn(transformers, alias);
 
     const opts: Record<string, any> = {};
 
@@ -86,7 +121,7 @@ export function sveltePreprocess(
       Object.assign(opts, aliasOpts);
     }
 
-    if (sourceMap && lang in SOURCE_MAP_PROP_MAP) {
+    if (sourceMap && hasOwn(SOURCE_MAP_PROP_MAP, lang)) {
       const [path, value] = SOURCE_MAP_PROP_MAP[lang];
 
       setProp(opts, path, value);
@@ -102,8 +137,8 @@ export function sveltePreprocess(
   ): TransformerOptions<unknown> {
     if (lang == null) return null;
 
-    const langOpts = transformers[lang];
-    const aliasOpts = alias ? transformers[alias] : undefined;
+    const langOpts = getOwn(transformers, lang);
+    const aliasOpts = getOwn(transformers, alias);
 
     if (!ignoreAliasOverride && typeof aliasOpts === 'function') {
       return aliasOpts;
