@@ -1,4 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { mkdtempSync, writeFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join, relative, resolve } from 'path';
+import { describe, it, expect, afterAll } from 'vitest';
 import { sveltePreprocess } from '../../src';
 import {
   preprocess,
@@ -152,5 +155,44 @@ describe('options', () => {
     expect(preprocessed.toString?.()).toContain(
       '<script lang="tomatoScript">tomato</script>',
     );
+  });
+});
+
+describe('lang attribute', () => {
+  it.each(['style', 'script', 'template'])(
+    'should not load a module from a path-like lang attribute on <%s>',
+    async (tag) => {
+      const input = `<${tag} lang="../troll">p { color: red }</${tag}>`;
+
+      await expect(preprocess(input, sveltePreprocess())).rejects.toThrow(
+        /No transformer found for language/,
+      );
+    },
+  );
+
+  it('should not load a module from a path-like alias target', async () => {
+    const input = `<style lang="troll">p { color: red }</style>`;
+    const opts = sveltePreprocess({ aliases: [['troll', '../troll']] });
+
+    await expect(preprocess(input, opts)).rejects.toThrow(
+      /No transformer found for language/,
+    );
+  });
+
+  ['constructor', '__proto__', 'toString', 'hasOwnProperty'].forEach((lang) => {
+    it(`should not resolve inherited object keys such as "${lang}"`, async () => {
+      const input = `<style lang="${lang}">p { color: red }</style>`;
+
+      await expect(
+        preprocess(input, sveltePreprocess({ sourceMap: true })),
+      ).rejects.toThrow(/No transformer found for language/);
+    });
+  });
+
+  it('should still load built-in transformers', async () => {
+    const input = `<div></div><style lang="scss">$c: red; div { color: $c; }</style>`;
+    const preprocessed = await preprocess(input, sveltePreprocess());
+
+    expect(preprocessed.toString?.()).toMatch(CSS_PATTERN);
   });
 });
