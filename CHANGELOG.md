@@ -1,3 +1,13 @@
+## 6.0.6
+
+### Patch Changes
+
+- fix: load built-in transformers by name, providing better error message on failure ([#690](https://github.com/sveltejs/svelte-preprocess/pull/690))
+
+- fix: preserve file context for relative Sass modules loaded through tilde imports (requires sass >= 1.38.0) ([#689](https://github.com/sveltejs/svelte-preprocess/pull/689))
+
+- fix: support SugarSS 5 ([#688](https://github.com/sveltejs/svelte-preprocess/pull/688))
+
 ## 6.0.5
 
 ### Patch Changes
