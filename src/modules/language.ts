@@ -52,7 +52,12 @@ export const SOURCE_MAP_PROP_MAP: Record<string, [string[], any]> = {
 export function getLanguageDefaults(
   lang?: string | null,
 ): null | Record<string, any> {
-  if (lang == null) return null;
+  if (
+    lang == null ||
+    !Object.prototype.hasOwnProperty.call(LANGUAGE_DEFAULTS, lang)
+  ) {
+    return null;
+  }
 
   const defaults = LANGUAGE_DEFAULTS[lang];
 
