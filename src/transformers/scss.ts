@@ -6,32 +6,38 @@ import { getIncludePaths, findUp } from '../modules/utils';
 import type { LegacySyncImporter, LegacyStringOptions } from 'sass';
 import type { Transformer, Options } from '../types';
 
-const tildeImporter: LegacySyncImporter = (url, prev) => {
-  if (!url.startsWith('~')) {
-    return null;
-  }
+const createTildeImporter =
+  (returnFile: boolean): LegacySyncImporter =>
+  (url, prev) => {
+    if (!url.startsWith('~')) {
+      return null;
+    }
 
-  // not sure why this ends up here, but let's remove it
-  prev = prev.replace('http://localhost', '');
+    // not sure why this ends up here, but let's remove it
+    prev = prev.replace('http://localhost', '');
 
-  // on windows, path comes encoded
-  if (process.platform === 'win32') {
-    prev = decodeURIComponent(prev);
-  }
+    // on windows, path comes encoded
+    if (process.platform === 'win32') {
+      prev = decodeURIComponent(prev);
+    }
 
-  const modulePath = path.join('node_modules', ...url.slice(1).split(/[\\/]/g));
+    const modulePath = path.join(
+      'node_modules',
+      ...url.slice(1).split(/[\\/]/g),
+    );
 
-  const foundPath = findUp({ what: modulePath, from: prev });
+    const foundPath = findUp({ what: modulePath, from: prev });
 
-  // istanbul ignore if
-  if (foundPath == null) {
-    return null;
-  }
+    // istanbul ignore if
+    if (foundPath == null) {
+      return null;
+    }
 
-  const contents = readFileSync(foundPath).toString();
+    const contents = readFileSync(foundPath).toString();
 
-  return { contents };
-};
+    // returning `file` lets sass resolve relative loads from the imported file
+    return returnFile ? { contents, file: foundPath } : { contents };
+  };
 
 const infoRegex = /dart-sass\s(\d+)\.(\d+)\.(\d+)/;
 
@@ -45,6 +51,12 @@ const transformer: Transformer<Options.Sass> = async ({
   const { prependData, ...restOptions } = options;
   const match = info.match(infoRegex) ?? [0, 0, 0, 0];
   const [_, major, minor] = match.map(Number);
+  // Sass < 1.38.0 doesn't treat a `file` returned alongside `contents` as a
+  // file URL (relative loads still fail) and crashes on Windows paths
+  const tildeImporter = createTildeImporter(
+    major > 1 || (major === 1 && minor >= 38),
+  );
+
   const sassOptions: LegacyStringOptions<'sync'> = {
     ...restOptions,
     silenceDeprecations:
