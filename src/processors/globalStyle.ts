@@ -5,7 +5,11 @@ const globalStyle = (): PreprocessorGroup => {
     async style({ content, attributes, filename }) {
       const { transformer } = await import('../transformers/globalStyle.js');
 
-      if (!attributes.global) {
+      // Skip the transformation only when there is nothing to globalify.
+      // A bare `:global` selector can appear without a `global` attribute,
+      // e.g. a `:global` block in a stylus style tag, and still needs to be
+      // transformed, otherwise the Svelte compiler throws a ParseError (#613).
+      if (!attributes.global && !/:global(?!\()/.test(content)) {
         return { code: content };
       }
 
