@@ -10,6 +10,13 @@ describe(`processor - globalStyle`, () => {
     expect(preprocessed.toString?.()).toContain(`:global(div) { color: red; }`);
   });
 
+  it('should leave a :global wrapping block untouched', async () => {
+    const template = `<style>:global { div { color: red; } p { color: blue; } }</style>`;
+    const preprocessed = await preprocess(template, [globalStyle()]);
+
+    expect(preprocessed.toString?.()).toBe(template);
+  });
+
   it('should leave styles without :global selectors or a global attribute untouched', async () => {
     const template = `<style>div { color: red; }</style>`;
     const preprocessed = await preprocess(template, [globalStyle()]);
