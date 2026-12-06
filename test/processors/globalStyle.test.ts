@@ -24,6 +24,24 @@ describe(`processor - globalStyle`, () => {
     expect(preprocessed.toString?.()).toBe(template);
   });
 
+  it('should keep a :global wrapping block when legacy :global selectors are mixed in', async () => {
+    const template = `<style>:global { .keep { color: red; } } :global .legacy { color: blue; }</style>`;
+    const preprocessed = await preprocess(template, [globalStyle()]);
+    const output = preprocessed.toString?.();
+
+    expect(output).toContain(`:global { .keep { color: red; } }`);
+    expect(output).toContain(`:global(.legacy) { color: blue; }`);
+    // Native `:global { ... }` blocks need Svelte 5 to compile; the dev
+    // dependency is Svelte 4, so only the output is asserted here.
+  });
+
+  it('should not treat :global inside strings or comments as a legacy selector', async () => {
+    const template = `<style>/* :global text */ :global { .keep { color: red; } } .label::before { content: ":global text"; }</style>`;
+    const preprocessed = await preprocess(template, [globalStyle()]);
+
+    expect(preprocessed.toString?.()).toBe(template);
+  });
+
   it('should transform a bare :global block in a stylus style tag', async () => {
     const template = `<style lang="stylus">
 :global
