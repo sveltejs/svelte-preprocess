@@ -1,10 +1,10 @@
-// @ts-ignore possibly not installed in user-land
+/** @ts-ignore optional peer; preserve this directive in the emitted declaration */
 import type { LegacyStringOptions } from 'sass';
-// @ts-ignore possibly not installed in user-land
+/** @ts-ignore optional peer; preserve this directive in the emitted declaration */
 import type * as postcss from 'postcss';
-// @ts-ignore possibly not installed in user-land
+/** @ts-ignore optional peer; preserve this directive in the emitted declaration */
 import type { Options as PugOptions } from 'pug';
-// @ts-ignore possibly not installed in user-land
+/** @ts-ignore optional peer; preserve this directive in the emitted declaration */
 import type { TransformOptions as BabelOptions } from '@babel/core';
 
 type ContentModifier = {
